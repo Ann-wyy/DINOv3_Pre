@@ -23,10 +23,13 @@ logger = logging.getLogger("dinov3")
 
 
 def get_activation_checkpoint_wrapper(cfg):
-    from torch.distributed.algorithms._checkpoint.checkpoint_wrapper import checkpoint_wrapper
+    from torch.distributed.algorithms._checkpoint.checkpoint_wrapper import CheckpointImpl, checkpoint_wrapper
 
     if cfg.train.checkpointing_full:
-        _checkpointing_wrapper = checkpoint_wrapper
+        _checkpointing_wrapper = partial(
+            checkpoint_wrapper,
+            checkpoint_impl=CheckpointImpl.NO_REENTRANT,
+        )
         logger.info("using selective checkpointing on backbone with full checkpointing policy")
     else:
         _save_list = [
@@ -40,8 +43,9 @@ def get_activation_checkpoint_wrapper(cfg):
         ]
         _checkpointing_wrapper = partial(
             checkpoint_wrapper,
+            checkpoint_impl=CheckpointImpl.NO_REENTRANT,
             context_fn=partial(create_selective_checkpoint_contexts, _save_list),
-            preserve_rng_state=True,
+            preserve_rng_state=False,
         )
         logger.info("using selective checkpointing on backbone with selective policy")
     return _checkpointing_wrapper
